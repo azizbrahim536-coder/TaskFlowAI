@@ -1,0 +1,570 @@
+<div class="page-wrapper">
+
+  <header class="hero">
+
+    <div class="hero-content">
+      <span class="hero-badge">
+        TaskForge AI
+      </span>
+
+      <h1>
+        Transformez vos idées en tâches organisées
+      </h1>
+
+      <p>
+        Gérez vos projets avec un tableau Kanban
+        simple, visuel et intelligent.
+      </p>
+    </div>
+
+    <div class="hero-icon">
+      ⚒️
+    </div>
+
+  </header>
+
+  <main class="container">
+
+    <!-- Statistiques -->
+
+    <section class="statistics-grid">
+
+      <article class="stat-card">
+        <span>Total</span>
+        <strong>{{ statistics.total }}</strong>
+      </article>
+
+      <article class="stat-card stat-todo">
+        <span>À faire</span>
+        <strong>{{ statistics.todo }}</strong>
+      </article>
+
+      <article class="stat-card stat-progress">
+        <span>En cours</span>
+        <strong>{{ statistics.inProgress }}</strong>
+      </article>
+
+      <article class="stat-card stat-done">
+        <span>Terminées</span>
+        <strong>{{ statistics.done }}</strong>
+      </article>
+
+      <article class="stat-card stat-overdue">
+        <span>En retard</span>
+        <strong>{{ statistics.overdue }}</strong>
+      </article>
+
+    </section>
+
+    <!-- Formulaire -->
+
+    <section class="form-card">
+
+      <div class="section-header">
+
+        <div>
+          <span class="section-label">
+            {{
+              editingId === null
+                ? 'Nouvelle tâche'
+                : 'Modification'
+            }}
+          </span>
+
+          <h2>
+            {{
+              editingId === null
+                ? 'Ajouter une tâche'
+                : 'Modifier la tâche'
+            }}
+          </h2>
+        </div>
+
+        <button
+          *ngIf="editingId !== null"
+          type="button"
+          class="button button-secondary"
+          (click)="resetForm()"
+        >
+          Annuler
+        </button>
+
+      </div>
+
+      <div
+        *ngIf="errorMessage"
+        class="alert alert-error"
+      >
+        {{ errorMessage }}
+      </div>
+
+      <div
+        *ngIf="successMessage"
+        class="alert alert-success"
+      >
+        {{ successMessage }}
+      </div>
+
+      <form
+        [formGroup]="taskForm"
+        (ngSubmit)="saveTask()"
+      >
+
+        <div class="form-grid">
+
+          <div class="form-group form-title">
+
+            <label for="title">
+              Titre
+            </label>
+
+            <input
+              id="title"
+              type="text"
+              formControlName="title"
+              placeholder="Exemple : Créer le frontend Angular"
+            >
+
+            <small
+              class="field-error"
+              *ngIf="
+                taskForm.get('title')?.touched &&
+                taskForm.get('title')?.hasError('required')
+              "
+            >
+              Le titre est obligatoire.
+            </small>
+
+          </div>
+
+          <div class="form-group">
+
+            <label for="priority">
+              Priorité
+            </label>
+
+            <select
+              id="priority"
+              formControlName="priority"
+            >
+              <option value="LOW">
+                Faible
+              </option>
+
+              <option value="MEDIUM">
+                Moyenne
+              </option>
+
+              <option value="HIGH">
+                Élevée
+              </option>
+            </select>
+
+          </div>
+
+          <div class="form-group">
+
+            <label for="status">
+              Statut
+            </label>
+
+            <select
+              id="status"
+              formControlName="status"
+            >
+              <option value="TODO">
+                À faire
+              </option>
+
+              <option value="IN_PROGRESS">
+                En cours
+              </option>
+
+              <option value="DONE">
+                Terminée
+              </option>
+            </select>
+
+          </div>
+
+          <div class="form-group">
+
+            <label for="dueDate">
+              Date limite
+            </label>
+
+            <input
+              id="dueDate"
+              type="date"
+              formControlName="dueDate"
+            >
+
+          </div>
+
+          <div class="form-group form-description">
+
+            <label for="description">
+              Description
+            </label>
+
+            <textarea
+              id="description"
+              rows="4"
+              formControlName="description"
+              placeholder="Description de la tâche..."
+            ></textarea>
+
+          </div>
+
+        </div>
+
+        <button
+          type="submit"
+          class="button button-primary save-button"
+          [disabled]="saving"
+        >
+          {{
+            saving
+              ? 'Enregistrement...'
+              : editingId === null
+                ? 'Ajouter la tâche'
+                : 'Enregistrer les modifications'
+          }}
+        </button>
+
+      </form>
+
+    </section>
+
+    <!-- Filtres -->
+
+    <section class="toolbar">
+
+      <input
+        type="search"
+        [formControl]="searchControl"
+        placeholder="Rechercher une tâche..."
+        (keyup.enter)="loadTasks()"
+      >
+
+      <select
+        [formControl]="statusFilterControl"
+        (change)="loadTasks()"
+      >
+        <option value="">
+          Tous les statuts
+        </option>
+
+        <option value="TODO">
+          À faire
+        </option>
+
+        <option value="IN_PROGRESS">
+          En cours
+        </option>
+
+        <option value="DONE">
+          Terminées
+        </option>
+      </select>
+
+      <select
+        [formControl]="priorityFilterControl"
+        (change)="loadTasks()"
+      >
+        <option value="">
+          Toutes les priorités
+        </option>
+
+        <option value="LOW">
+          Faible
+        </option>
+
+        <option value="MEDIUM">
+          Moyenne
+        </option>
+
+        <option value="HIGH">
+          Élevée
+        </option>
+      </select>
+
+      <button
+        type="button"
+        class="button button-primary"
+        (click)="loadTasks()"
+      >
+        Rechercher
+      </button>
+
+      <button
+        type="button"
+        class="button button-secondary"
+        (click)="clearFilters()"
+      >
+        Effacer
+      </button>
+
+    </section>
+
+    <div
+      *ngIf="loading"
+      class="loading-message"
+    >
+      Chargement du tableau...
+    </div>
+
+    <!-- Tableau Kanban -->
+
+    <section
+      *ngIf="!loading"
+      class="kanban-board"
+      cdkDropListGroup
+    >
+
+      <!-- TODO -->
+
+      <div class="kanban-column">
+
+        <div class="column-header column-todo">
+          <div>
+            <span>À faire</span>
+            <small>Les prochaines tâches</small>
+          </div>
+
+          <strong>
+            {{ todoTasks.length }}
+          </strong>
+        </div>
+
+        <div
+          class="task-list"
+          cdkDropList
+          [cdkDropListData]="todoTasks"
+          (cdkDropListDropped)="drop($event, 'TODO')"
+        >
+
+          <article
+            *ngFor="
+              let task of todoTasks;
+              trackBy: trackTask
+            "
+            class="task-card"
+            cdkDrag
+          >
+
+            <div
+              class="drag-handle"
+              cdkDragHandle
+            >
+              ⋮⋮
+            </div>
+
+            <ng-container
+              *ngTemplateOutlet="
+                taskTemplate;
+                context: { task: task }
+              "
+            ></ng-container>
+
+          </article>
+
+          <div
+            *ngIf="todoTasks.length === 0"
+            class="empty-column"
+          >
+            Déposez une tâche ici
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- IN PROGRESS -->
+
+      <div class="kanban-column">
+
+        <div class="column-header column-progress">
+          <div>
+            <span>En cours</span>
+            <small>Tâches en réalisation</small>
+          </div>
+
+          <strong>
+            {{ inProgressTasks.length }}
+          </strong>
+        </div>
+
+        <div
+          class="task-list"
+          cdkDropList
+          [cdkDropListData]="inProgressTasks"
+          (cdkDropListDropped)="drop($event, 'IN_PROGRESS')"
+        >
+
+          <article
+            *ngFor="
+              let task of inProgressTasks;
+              trackBy: trackTask
+            "
+            class="task-card"
+            cdkDrag
+          >
+
+            <div
+              class="drag-handle"
+              cdkDragHandle
+            >
+              ⋮⋮
+            </div>
+
+            <ng-container
+              *ngTemplateOutlet="
+                taskTemplate;
+                context: { task: task }
+              "
+            ></ng-container>
+
+          </article>
+
+          <div
+            *ngIf="inProgressTasks.length === 0"
+            class="empty-column"
+          >
+            Déposez une tâche ici
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- DONE -->
+
+      <div class="kanban-column">
+
+        <div class="column-header column-done">
+          <div>
+            <span>Terminées</span>
+            <small>Travail accompli</small>
+          </div>
+
+          <strong>
+            {{ doneTasks.length }}
+          </strong>
+        </div>
+
+        <div
+          class="task-list"
+          cdkDropList
+          [cdkDropListData]="doneTasks"
+          (cdkDropListDropped)="drop($event, 'DONE')"
+        >
+
+          <article
+            *ngFor="
+              let task of doneTasks;
+              trackBy: trackTask
+            "
+            class="task-card task-card-done"
+            cdkDrag
+          >
+
+            <div
+              class="drag-handle"
+              cdkDragHandle
+            >
+              ⋮⋮
+            </div>
+
+            <ng-container
+              *ngTemplateOutlet="
+                taskTemplate;
+                context: { task: task }
+              "
+            ></ng-container>
+
+          </article>
+
+          <div
+            *ngIf="doneTasks.length === 0"
+            class="empty-column"
+          >
+            Déposez une tâche ici
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Template partagé d'une tâche -->
+
+  <ng-template
+    #taskTemplate
+    let-task="task"
+  >
+
+    <div class="task-meta">
+
+      <span
+        class="priority-badge"
+        [ngClass]="
+          'priority-' +
+          task.priority.toLowerCase()
+        "
+      >
+        {{ getPriorityLabel(task.priority) }}
+      </span>
+
+      <span
+        *ngIf="isOverdue(task)"
+        class="overdue-badge"
+      >
+        En retard
+      </span>
+
+    </div>
+
+    <h3>{{ task.title }}</h3>
+
+    <p>
+      {{
+        task.description ||
+        'Aucune description.'
+      }}
+    </p>
+
+    <div
+      *ngIf="task.dueDate"
+      class="due-date"
+    >
+      📅
+      {{ task.dueDate | date:'dd/MM/yyyy' }}
+    </div>
+
+    <div class="task-actions">
+
+      <button
+        type="button"
+        class="button button-edit"
+        (click)="editTask(task)"
+      >
+        Modifier
+      </button>
+
+      <button
+        type="button"
+        class="button button-delete"
+        (click)="deleteTask(task)"
+      >
+        Supprimer
+      </button>
+
+    </div>
+
+  </ng-template>
+
+</div>
