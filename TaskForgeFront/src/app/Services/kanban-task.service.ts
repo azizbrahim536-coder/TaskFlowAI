@@ -114,4 +114,13 @@ export class KanbanTaskService {
       `${this.apiUrl}/statistics`
     );
   }
+  createTasks(
+  tasks: KanbanTask[]
+): Observable<KanbanTask[]> {
+
+  return this.http.post<KanbanTask[]>(
+    `${this.apiUrl}/batch`,
+    tasks
+  );
+}
 }

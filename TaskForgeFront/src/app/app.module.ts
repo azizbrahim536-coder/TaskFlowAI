@@ -7,6 +7,8 @@ import { ReactiveFormsModule} from '@angular/forms';
 
 import { DragDropModule} from '@angular/cdk/drag-drop';
 
+import { FormsModule} from '@angular/forms';
+
 import {AppRoutingModule} from './app-routing.module';
 
 import { AppComponent} from './app.component';
@@ -20,6 +22,7 @@ import { AppComponent} from './app.component';
     BrowserModule,
     AppRoutingModule,
     HttpClientModule,
+    FormsModule,
     ReactiveFormsModule,
     DragDropModule
   ],

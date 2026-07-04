@@ -28,6 +28,15 @@ import {
   KanbanTaskService
 } from './Services/kanban-task.service';
 
+import {
+  AiTaskService
+} from './Services/ai-task.service';
+
+import {
+  AiLanguage,
+  GenerateSubtasksRequest
+} from './Entity/AiSubtask';
+
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
@@ -36,6 +45,17 @@ import {
   ]
 })
 export class AppComponent implements OnInit {
+
+  taskForm: FormGroup;
+  aiForm: FormGroup;
+
+  generatedTasks: KanbanTask[] = [];
+
+  aiGenerating = false;
+  aiSaving = false;
+
+  aiErrorMessage = '';
+  aiSuccessMessage = '';
 
   todoTasks: KanbanTask[] = [];
   inProgressTasks: KanbanTask[] = [];
@@ -49,16 +69,9 @@ export class AppComponent implements OnInit {
     overdue: 0
   };
 
-  taskForm: FormGroup;
-
-  searchControl =
-    new FormControl('');
-
-  statusFilterControl =
-    new FormControl('');
-
-  priorityFilterControl =
-    new FormControl('');
+  searchControl = new FormControl('');
+  statusFilterControl = new FormControl('');
+  priorityFilterControl = new FormControl('');
 
   editingId: number | null = null;
 
@@ -70,44 +83,79 @@ export class AppComponent implements OnInit {
   successMessage = '';
 
   constructor(
-    private taskService:
-      KanbanTaskService,
-
-    private formBuilder:
-      FormBuilder
+    private taskService: KanbanTaskService,
+    private formBuilder: FormBuilder,
+    private aiTaskService: AiTaskService
   ) {
-    this.taskForm =
-      this.formBuilder.group({
-
-        title: [
-          '',
-          [
-            Validators.required,
-            Validators.maxLength(150)
-          ]
-        ],
-
-        description: [
-          '',
-          [
-            Validators.maxLength(3000)
-          ]
-        ],
-
-        priority: [
-          'MEDIUM',
-          Validators.required
-        ],
-
-        status: [
-          'TODO',
-          Validators.required
-        ],
-
-        dueDate: [
-          ''
+    this.taskForm = this.formBuilder.group({
+      title: [
+        '',
+        [
+          Validators.required,
+          Validators.maxLength(150)
         ]
-      });
+      ],
+
+      description: [
+        '',
+        [
+          Validators.maxLength(3000)
+        ]
+      ],
+
+      priority: [
+        'MEDIUM',
+        Validators.required
+      ],
+
+      status: [
+        'TODO',
+        Validators.required
+      ],
+
+      dueDate: [
+        ''
+      ]
+    });
+
+    this.aiForm = this.formBuilder.group({
+      projectTitle: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(150)
+        ]
+      ],
+
+      description: [
+        '',
+        Validators.maxLength(3000)
+      ],
+
+      finalDueDate: [
+        ''
+      ],
+
+      subtaskCount: [
+        5,
+        [
+          Validators.required,
+          Validators.min(2),
+          Validators.max(12)
+        ]
+      ],
+
+      defaultPriority: [
+        'MEDIUM',
+        Validators.required
+      ],
+
+      language: [
+        'fr',
+        Validators.required
+      ]
+    });
   }
 
   ngOnInit(): void {
@@ -209,15 +257,11 @@ export class AppComponent implements OnInit {
 
     const request =
       this.editingId === null
-
-        ? this.taskService
-            .createTask(task)
-
-        : this.taskService
-            .updateTask(
-              this.editingId,
-              task
-            );
+        ? this.taskService.createTask(task)
+        : this.taskService.updateTask(
+            this.editingId,
+            task
+          );
 
     request.subscribe({
       next: () => {
@@ -252,7 +296,6 @@ export class AppComponent implements OnInit {
   editTask(
     task: KanbanTask
   ): void {
-
     if (task.id === undefined) {
       return;
     }
@@ -279,7 +322,6 @@ export class AppComponent implements OnInit {
   deleteTask(
     task: KanbanTask
   ): void {
-
     if (task.id === undefined) {
       return;
     }
@@ -297,7 +339,6 @@ export class AppComponent implements OnInit {
       .deleteTask(task.id)
       .subscribe({
         next: () => {
-
           if (
             this.editingId === task.id
           ) {
@@ -322,9 +363,8 @@ export class AppComponent implements OnInit {
 
   drop(
     event: CdkDragDrop<KanbanTask[]>,
-    targetStatus: TaskStatus
+    _targetStatus: TaskStatus
   ): void {
-
     if (this.reordering) {
       return;
     }
@@ -401,8 +441,6 @@ export class AppComponent implements OnInit {
             'Impossible d’enregistrer le déplacement.';
 
           this.reordering = false;
-
-          // Restaurer les données
           this.loadTasks();
         }
       });
@@ -431,7 +469,6 @@ export class AppComponent implements OnInit {
   isOverdue(
     task: KanbanTask
   ): boolean {
-
     if (
       !task.dueDate ||
       task.status === 'DONE'
@@ -446,7 +483,6 @@ export class AppComponent implements OnInit {
   getPriorityLabel(
     priority: TaskPriority
   ): string {
-
     const labels:
       Record<TaskPriority, string> = {
 
@@ -461,7 +497,6 @@ export class AppComponent implements OnInit {
   getStatusLabel(
     status: TaskStatus
   ): string {
-
     const labels:
       Record<TaskStatus, string> = {
 
@@ -474,17 +509,201 @@ export class AppComponent implements OnInit {
   }
 
   trackTask(
-    index: number,
+    _index: number,
     task: KanbanTask
   ): number | undefined {
-
     return task.id;
+  }
+
+  generateSubtasks(): void {
+    this.aiErrorMessage = '';
+    this.aiSuccessMessage = '';
+
+    if (this.aiForm.invalid) {
+      this.aiForm.markAllAsTouched();
+      return;
+    }
+
+    const value =
+      this.aiForm.getRawValue();
+
+    const request:
+      GenerateSubtasksRequest = {
+
+      projectTitle:
+        String(value.projectTitle).trim(),
+
+      description:
+        String(
+          value.description ?? ''
+        ).trim(),
+
+      finalDueDate:
+        value.finalDueDate || null,
+
+      subtaskCount:
+        Number(value.subtaskCount),
+
+      defaultPriority:
+        value.defaultPriority as TaskPriority,
+
+      language:
+        value.language as AiLanguage
+    };
+
+    this.aiGenerating = true;
+    this.generatedTasks = [];
+
+    this.aiTaskService
+      .generateSubtasks(request)
+      .subscribe({
+        next: response => {
+          this.generatedTasks =
+            response.tasks.map(
+              (task, index) => ({
+                ...task,
+                id: undefined,
+                status: 'TODO',
+                position: index
+              })
+            );
+
+          this.aiSuccessMessage =
+            `${response.taskCount} sous-tâches générées.`;
+
+          this.aiGenerating = false;
+        },
+
+        error: error => {
+          console.error(
+            'Erreur IA :',
+            error
+          );
+
+          this.aiErrorMessage =
+            error?.error?.message ||
+            'Impossible de générer les sous-tâches.';
+
+          this.aiGenerating = false;
+        }
+      });
+  }
+
+  removeGeneratedTask(
+    index: number
+  ): void {
+    this.generatedTasks.splice(
+      index,
+      1
+    );
+
+    this.generatedTasks =
+      this.generatedTasks.map(
+        (task, taskIndex) => ({
+          ...task,
+          position: taskIndex
+        })
+      );
+
+    if (
+      this.generatedTasks.length === 0
+    ) {
+      this.aiSuccessMessage = '';
+    }
+  }
+
+  clearGeneratedTasks(): void {
+    this.generatedTasks = [];
+    this.aiErrorMessage = '';
+    this.aiSuccessMessage = '';
+  }
+
+  saveGeneratedTasks(): void {
+    this.aiErrorMessage = '';
+    this.aiSuccessMessage = '';
+
+    if (
+      this.generatedTasks.length === 0
+    ) {
+      this.aiErrorMessage =
+        'Aucune sous-tâche à enregistrer.';
+
+      return;
+    }
+
+    const containsInvalidTask =
+      this.generatedTasks.some(
+        task =>
+          !task.title?.trim() ||
+          !task.priority
+      );
+
+    if (containsInvalidTask) {
+      this.aiErrorMessage =
+        'Certaines sous-tâches sont invalides.';
+
+      return;
+    }
+
+    const tasksToSave:
+      KanbanTask[] =
+
+      this.generatedTasks.map(
+        (task, index) => ({
+          title:
+            task.title.trim(),
+
+          description:
+            task.description?.trim() || '',
+
+          priority:
+            task.priority,
+
+          status:
+            'TODO',
+
+          dueDate:
+            task.dueDate || null,
+
+          position:
+            index
+        })
+      );
+
+    this.aiSaving = true;
+
+    this.taskService
+      .createTasks(tasksToSave)
+      .subscribe({
+        next: savedTasks => {
+          this.aiSuccessMessage =
+            `${savedTasks.length} sous-tâches enregistrées avec succès.`;
+
+          this.generatedTasks = [];
+          this.aiSaving = false;
+
+          this.loadTasks();
+          this.loadStatistics();
+        },
+
+        error: error => {
+          console.error(
+            'Erreur enregistrement IA :',
+            error
+          );
+
+          this.aiErrorMessage =
+            error?.error?.message ||
+            'Impossible d’enregistrer les sous-tâches.';
+
+          this.aiSaving = false;
+        }
+      });
   }
 
   private splitTasks(
     tasks: KanbanTask[]
   ): void {
-
     this.todoTasks = tasks
       .filter(
         task => task.status === 'TODO'
@@ -521,7 +740,6 @@ export class AppComponent implements OnInit {
     tasks: KanbanTask[],
     status: TaskStatus
   ): void {
-
     tasks.forEach(
       (task, index) => {
         task.status = status;
@@ -534,7 +752,6 @@ export class AppComponent implements OnInit {
     tasks: KanbanTask[],
     status: TaskStatus
   ): TaskPositionRequest[] {
-
     return tasks
       .filter(
         task =>
@@ -552,7 +769,6 @@ export class AppComponent implements OnInit {
   private findTaskById(
     id: number | null
   ): KanbanTask | undefined {
-
     if (id === null) {
       return undefined;
     }

@@ -236,6 +236,302 @@
 
     </section>
 
+    <section class="ai-card">
+
+  <div class="ai-header">
+
+    <div>
+      <span class="ai-badge">
+        ✨ Intelligence artificielle
+      </span>
+
+      <h2>
+        Décomposer une grande tâche
+      </h2>
+
+      <p>
+        Décrivez votre projet et laissez Gemini
+        proposer des sous-tâches organisées.
+      </p>
+    </div>
+
+    <div class="ai-icon">
+      🤖
+    </div>
+
+  </div>
+
+  <div
+    *ngIf="aiErrorMessage"
+    class="alert alert-error"
+  >
+    {{ aiErrorMessage }}
+  </div>
+
+  <div
+    *ngIf="aiSuccessMessage"
+    class="alert alert-success"
+  >
+    {{ aiSuccessMessage }}
+  </div>
+
+  <form
+    [formGroup]="aiForm"
+    (ngSubmit)="generateSubtasks()"
+  >
+
+    <div class="ai-form-grid">
+
+      <div class="form-group ai-title-field">
+
+        <label for="projectTitle">
+          Grande tâche ou projet
+        </label>
+
+        <input
+          id="projectTitle"
+          type="text"
+          formControlName="projectTitle"
+          placeholder="Exemple : Créer une application e-commerce"
+        >
+
+      </div>
+
+      <div class="form-group">
+
+        <label for="subtaskCount">
+          Nombre de sous-tâches
+        </label>
+
+        <input
+          id="subtaskCount"
+          type="number"
+          min="2"
+          max="12"
+          formControlName="subtaskCount"
+        >
+
+      </div>
+
+      <div class="form-group">
+
+        <label for="defaultPriority">
+          Priorité
+        </label>
+
+        <select
+          id="defaultPriority"
+          formControlName="defaultPriority"
+        >
+          <option value="LOW">
+            Faible
+          </option>
+
+          <option value="MEDIUM">
+            Moyenne
+          </option>
+
+          <option value="HIGH">
+            Élevée
+          </option>
+        </select>
+
+      </div>
+
+      <div class="form-group">
+
+        <label for="finalDueDate">
+          Date limite finale
+        </label>
+
+        <input
+          id="finalDueDate"
+          type="date"
+          formControlName="finalDueDate"
+        >
+
+      </div>
+
+      <div class="form-group">
+
+        <label for="language">
+          Langue
+        </label>
+
+        <select
+          id="language"
+          formControlName="language"
+        >
+          <option value="fr">
+            Français
+          </option>
+
+          <option value="en">
+            Anglais
+          </option>
+
+          <option value="ar">
+            Arabe
+          </option>
+        </select>
+
+      </div>
+
+      <div class="form-group ai-description-field">
+
+        <label for="aiDescription">
+          Description du projet
+        </label>
+
+        <textarea
+          id="aiDescription"
+          rows="4"
+          formControlName="description"
+          placeholder="Expliquez brièvement le projet..."
+        ></textarea>
+
+      </div>
+
+    </div>
+
+    <button
+      type="submit"
+      class="button button-ai"
+      [disabled]="aiGenerating"
+    >
+      {{
+        aiGenerating
+          ? 'Génération en cours...'
+          : '✨ Générer les sous-tâches'
+      }}
+    </button>
+
+  </form>
+
+  <div
+    *ngIf="generatedTasks.length > 0"
+    class="generated-section"
+  >
+
+    <div class="generated-header">
+
+      <div>
+        <h3>
+          Sous-tâches proposées
+        </h3>
+
+        <p>
+          Modifiez les informations avant
+          de les enregistrer.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="button button-secondary"
+        (click)="clearGeneratedTasks()"
+      >
+        Tout effacer
+      </button>
+
+    </div>
+
+    <div class="generated-list">
+
+      <article
+        *ngFor="
+          let task of generatedTasks;
+          let index = index
+        "
+        class="generated-task"
+      >
+
+        <div class="generated-number">
+          {{ index + 1 }}
+        </div>
+
+        <div class="generated-fields">
+
+          <input
+            type="text"
+            [(ngModel)]="task.title"
+            [ngModelOptions]="{
+              standalone: true
+            }"
+            placeholder="Titre"
+          >
+
+          <textarea
+            rows="2"
+            [(ngModel)]="task.description"
+            [ngModelOptions]="{
+              standalone: true
+            }"
+            placeholder="Description"
+          ></textarea>
+
+          <div class="generated-row">
+
+            <select
+              [(ngModel)]="task.priority"
+              [ngModelOptions]="{
+                standalone: true
+              }"
+            >
+              <option value="LOW">
+                Faible
+              </option>
+
+              <option value="MEDIUM">
+                Moyenne
+              </option>
+
+              <option value="HIGH">
+                Élevée
+              </option>
+            </select>
+
+            <input
+              type="date"
+              [(ngModel)]="task.dueDate"
+              [ngModelOptions]="{
+                standalone: true
+              }"
+            >
+
+            <button
+              type="button"
+              class="button button-delete"
+              (click)="removeGeneratedTask(index)"
+            >
+              Supprimer
+            </button>
+
+          </div>
+
+        </div>
+
+      </article>
+
+    </div>
+
+    <button
+      type="button"
+      class="button button-primary ai-save-button"
+      [disabled]="aiSaving"
+      (click)="saveGeneratedTasks()"
+    >
+      {{
+        aiSaving
+          ? 'Enregistrement...'
+          : 'Enregistrer toutes les sous-tâches'
+      }}
+    </button>
+
+  </div>
+
+</section>
+
     <!-- Filtres -->
 
     <section class="toolbar">
